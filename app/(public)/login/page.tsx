@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useState } from 'react';
+import { Suspense, useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { AlertCircle } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { login, type LoginState } from '@/app/login/actions';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { Input } from '@/components/ui/input';
@@ -38,11 +39,15 @@ function SubmitButton() {
   );
 }
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const queryError = searchParams.get('error');
+  const queryMessage = searchParams.get('message');
+
   const initialState: LoginState = {};
   const [state, formAction] = useActionState<LoginState, FormData>(
     login as (prevState: LoginState, formData: FormData) => Promise<LoginState>,
-    initialState
+    initialState,
   );
 
   const [email, setEmail] = useState('');
@@ -68,6 +73,8 @@ export default function LoginPage() {
     localStorage.removeItem(REMEMBER_EMAIL_KEY);
     localStorage.setItem(REMEMBER_EMAIL_ENABLED_KEY, 'false');
   }
+
+  const formError = state?.error ?? queryError;
 
   return (
     <AuthShell
@@ -116,6 +123,12 @@ export default function LoginPage() {
               <Label htmlFor="password" className="text-slate-200">
                 Contraseña
               </Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-blue-400 underline-offset-4 transition-colors hover:text-blue-300 hover:underline"
+              >
+                ¿Olvidaste tu contraseña?
+              </Link>
             </div>
             <PasswordInput
               id="password"
@@ -142,19 +155,62 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {state?.error && (
+        {queryMessage && !formError && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-100"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <p>{queryMessage}</p>
+          </div>
+        )}
+
+        {formError && (
           <div
             role="alert"
             aria-live="polite"
             className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-200"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <p>{state.error}</p>
+            <p>{formError}</p>
           </div>
         )}
 
         <SubmitButton />
       </form>
     </AuthShell>
+  );
+}
+
+function LoginFallback() {
+  return (
+    <AuthShell
+      title="Bienvenido de nuevo"
+      description="Ingresa con tu correo y contraseña para continuar en tu programa."
+      footer={
+        <>
+          ¿No tienes cuenta?{' '}
+          <Link
+            href="/register"
+            className="font-semibold text-blue-400 underline-offset-4 transition-colors hover:text-blue-300 hover:underline"
+          >
+            Crear cuenta
+          </Link>
+        </>
+      }
+    >
+      <div className="flex justify-center py-10">
+        <Loader variant="spinner" size="md" label="Cargando..." />
+      </div>
+    </AuthShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginFallback />}>
+      <LoginForm />
+    </Suspense>
   );
 }
