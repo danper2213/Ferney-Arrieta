@@ -48,7 +48,23 @@ export function mapPasswordRecoveryError(
   return 'No se pudo enviar el correo de recuperación. Intenta de nuevo más tarde.';
 }
 
+/**
+ * Supabase treat localhost and 127.0.0.1 as different hosts.
+ * Prefer localhost so local Redirect URLs configured as http://localhost:3000/... match.
+ */
+export function normalizeAuthOrigin(origin: string): string {
+  try {
+    const url = new URL(origin);
+    if (url.hostname === '127.0.0.1') {
+      url.hostname = 'localhost';
+    }
+    return url.origin;
+  } catch {
+    return origin.replace(/\/$/, '');
+  }
+}
+
 export function buildPasswordRecoveryRedirectTo(origin: string): string {
-  const base = origin.replace(/\/$/, '');
+  const base = normalizeAuthOrigin(origin).replace(/\/$/, '');
   return `${base}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
 }

@@ -1,11 +1,12 @@
 import { headers } from 'next/headers';
+import { normalizeAuthOrigin } from '@/lib/auth/password-recovery';
 
 /**
  * Resolves the public site origin for auth redirect URLs (password recovery, etc.).
  */
 export async function getSiteOrigin(): Promise<string> {
   const configured = (process.env.NEXT_PUBLIC_SITE_URL ?? '').trim().replace(/\/$/, '');
-  if (configured) return configured;
+  if (configured) return normalizeAuthOrigin(configured);
 
   const headerStore = await headers();
   const host =
@@ -14,9 +15,9 @@ export async function getSiteOrigin(): Promise<string> {
     'localhost:3000';
   const proto =
     headerStore.get('x-forwarded-proto') ??
-    (host.includes('localhost') ? 'http' : 'https');
+    (host.includes('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
 
-  return `${proto}://${host}`;
+  return normalizeAuthOrigin(`${proto}://${host}`);
 }
 
 /** Only allow same-origin relative paths (no protocol-relative or external URLs). */
