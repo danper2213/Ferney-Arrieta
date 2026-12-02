@@ -11,6 +11,8 @@ export type SocialSettingDefinition = {
   key: string;
   label: string;
   placeholder: string;
+  /** Se usa cuando la clave todavía no existe en app_settings. */
+  defaultHref: string;
 };
 
 /** Orden en el pie y en Ajustes: Instagram, TikTok, Facebook y YouTube. */
@@ -20,24 +22,28 @@ export const SOCIAL_SETTINGS: readonly SocialSettingDefinition[] = [
     key: 'social_instagram_url',
     label: 'Instagram',
     placeholder: 'https://www.instagram.com/tu-cuenta',
+    defaultHref: 'https://www.instagram.com/comunidaddeacordeonero',
   },
   {
     platform: 'tiktok',
     key: 'social_tiktok_url',
     label: 'TikTok',
     placeholder: 'https://www.tiktok.com/@tu-cuenta',
+    defaultHref: 'https://www.tiktok.com/@comunidaddeacorde',
   },
   {
     platform: 'facebook',
     key: 'social_facebook_url',
     label: 'Facebook',
     placeholder: 'https://www.facebook.com/tu-pagina',
+    defaultHref: 'https://www.facebook.com/ferneyarrieta',
   },
   {
     platform: 'youtube',
     key: 'social_youtube_url',
     label: 'YouTube',
     placeholder: 'https://www.youtube.com/@tu-canal',
+    defaultHref: 'https://www.youtube.com/@ferneymentor',
   },
 ] as const;
 
@@ -73,6 +79,24 @@ export function normalizeSocialUrl(
   if (!url.hostname.includes('.')) return { ok: false };
   if (url.username || url.password) return { ok: false };
 
+  for (const key of [...url.searchParams.keys()]) {
+    const name = key.toLowerCase();
+    if (
+      name.startsWith('utm_') ||
+      name === 'fbclid' ||
+      name === 'gclid' ||
+      name === 'mibextid' ||
+      name === 'rdid' ||
+      name === 'share_url' ||
+      name === 'fqnt' ||
+      name === 'igsh' ||
+      name === '_r' ||
+      name === '_t'
+    ) {
+      url.searchParams.delete(key);
+    }
+  }
+
   return { ok: true, value: url.toString() };
 }
 
@@ -83,7 +107,8 @@ export function resolveSocialLinks(
   const links: SocialLink[] = [];
 
   for (const setting of SOCIAL_SETTINGS) {
-    const normalized = normalizeSocialUrl(byKey.get(setting.key) ?? '');
+    const stored = byKey.has(setting.key) ? (byKey.get(setting.key) ?? '') : setting.defaultHref;
+    const normalized = normalizeSocialUrl(stored);
     if (!normalized.ok || !normalized.value) continue;
     links.push({
       platform: setting.platform,
@@ -107,7 +132,7 @@ export function partitionAppSettings(rows: SettingRow[]): {
     const existing = byKey.get(item.key);
     return {
       key: item.key,
-      value: existing?.value ?? '',
+      value: existing ? (existing.value ?? '') : item.defaultHref,
       label: existing?.label?.trim() || item.label,
     };
   });
