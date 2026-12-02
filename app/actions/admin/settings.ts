@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { isSocialSettingKey, normalizeSocialUrl, socialSettingByKey } from '@/lib/social-links';
 
 export type UpdateSettingResult = {
   success: boolean;
@@ -39,10 +40,24 @@ export async function updateSetting(
       return { success: false, error: 'Solo el administrador (master) puede modificar la configuración.' };
     }
 
-    const { error: updateError } = await supabase
+    let valueToStore = newValue;
+    if (isSocialSettingKey(key)) {
+      const normalized = normalizeSocialUrl(newValue);
+      const label = socialSettingByKey(key)?.label ?? 'esa red';
+      if (!normalized.ok) {
+        return {
+          success: false,
+          error: `El enlace de ${label} no es válido. Pega la URL completa, por ejemplo https://www.instagram.com/tu-cuenta`,
+        };
+      }
+      valueToStore = normalized.value;
+    }
+
+    const { data: updated, error: updateError } = await supabase
       .from('app_settings')
-      .update({ value: newValue })
-      .eq('key', key);
+      .update({ value: valueToStore })
+      .eq('key', key)
+      .select('key');
 
     if (updateError) {
       console.error('Error al actualizar configuración:', updateError);
@@ -51,6 +66,28 @@ export async function updateSetting(
         success: false,
         error: err?.message || err?.details || 'Error al guardar la configuración.',
       };
+    }
+
+    if ((updated ?? []).length === 0 && isSocialSettingKey(key)) {
+      const social = socialSettingByKey(key);
+      if (!social) {
+        return { success: false, error: `No existe la configuración "${key}".` };
+      }
+
+      const { error: insertError } = await supabase.from('app_settings').insert({
+        key,
+        value: valueToStore,
+        label: social.label,
+      });
+
+      if (insertError) {
+        console.error('Error al crear configuración de red social:', insertError);
+        const err = insertError as { message?: string; details?: string };
+        return {
+          success: false,
+          error: err?.message || err?.details || 'Error al guardar el enlace de la red social.',
+        };
+      }
     }
 
     revalidatePath('/admin/settings');
