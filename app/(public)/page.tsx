@@ -25,6 +25,7 @@ import {
 } from '@/lib/whatsapp';
 import { MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { resolveSocialLinks, SOCIAL_SETTINGS, type SocialLink } from '@/lib/social-links';
 
 export const revalidate = 60;
 
@@ -49,6 +50,7 @@ async function loadLandingData() {
     enrolled: false,
     courseSlug: null as string | null,
     whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '',
+    socialLinks: [] as SocialLink[],
     plans: [] as CoursePlan[],
     testimonials: [] as Array<{
       id: string;
@@ -99,15 +101,16 @@ async function loadLandingData() {
       enrolled = (enrollments ?? []).length > 0;
     }
 
-    const { data: whatsappSetting } = await supabase
+    const { data: appSettings } = await supabase
       .from('app_settings')
-      .select('value')
-      .eq('key', 'whatsapp_support_number')
-      .maybeSingle();
+      .select('key, value')
+      .in('key', ['whatsapp_support_number', ...SOCIAL_SETTINGS.map((item) => item.key)]);
+    const settingsRows = (appSettings ?? []) as { key: string; value: string | null }[];
     const whatsappNumber =
-      (whatsappSetting as { value?: string } | null)?.value?.trim() ??
+      settingsRows.find((row) => row.key === 'whatsapp_support_number')?.value?.trim() ??
       process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ??
       '';
+    const socialLinks = resolveSocialLinks(settingsRows);
 
     const libraryId = (process.env.BUNNY_LIBRARY_ID ?? '').split('#')[0].trim();
 
@@ -173,6 +176,7 @@ async function loadLandingData() {
       enrolled,
       courseSlug: dominaCourse?.slug ?? null,
       whatsappNumber,
+      socialLinks,
       plans,
       testimonials,
     };
@@ -183,7 +187,7 @@ async function loadLandingData() {
 }
 
 export default async function LandingPage() {
-  const { userEmail, enrolled, courseSlug, whatsappNumber, plans, testimonials } =
+  const { userEmail, enrolled, courseSlug, whatsappNumber, socialLinks, plans, testimonials } =
     await loadLandingData();
   const offers = resolveLandingOffers(plans);
   const ganadorWhatsappUrl = buildWhatsAppUrl(
@@ -266,7 +270,7 @@ export default async function LandingPage() {
         isEnrolled={enrolled}
         courseSlug={courseSlug}
       />
-      <SiteFooter user={userEmail ? { email: userEmail } : null} />
+      <SiteFooter user={userEmail ? { email: userEmail } : null} socialLinks={socialLinks} />
     </div>
   );
 }

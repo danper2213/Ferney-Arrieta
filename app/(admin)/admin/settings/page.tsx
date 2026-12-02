@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SettingsForm } from './SettingsForm';
+import { partitionAppSettings } from '@/lib/social-links';
 
 export default async function AdminSettingsPage() {
   const supabase = await createClient();
@@ -36,6 +37,7 @@ export default async function AdminSettingsPage() {
   }
 
   const settingsList = (settings ?? []) as { key: string; value: string; label: string }[];
+  const { general, social } = partitionAppSettings(settingsList);
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 max-w-2xl">
@@ -54,7 +56,20 @@ export default async function AdminSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <SettingsForm settings={settingsList} />
+          <SettingsForm settings={general} />
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Redes sociales</CardTitle>
+          <CardDescription>
+            Instagram, TikTok, Facebook y YouTube. Estos enlaces aparecen en el pie de la página
+            pública. Deja en blanco una red para ocultarla.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SettingsForm settings={social} />
         </CardContent>
       </Card>
     </div>

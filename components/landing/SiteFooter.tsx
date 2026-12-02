@@ -2,11 +2,40 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Facebook, Instagram, Youtube, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { SocialLink, SocialPlatform } from '@/lib/social-links';
 
 type SiteFooterProps = {
   user?: { email?: string | null } | null;
+  socialLinks?: SocialLink[];
   className?: string;
 };
+
+function TikTokIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden fill="currentColor">
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.77 1.52V6.76a4.85 4.85 0 0 1-1-.07z" />
+    </svg>
+  );
+}
+
+function SocialBrandIcon({
+  platform,
+  className,
+}: {
+  platform: SocialPlatform;
+  className?: string;
+}) {
+  switch (platform) {
+    case 'instagram':
+      return <Instagram className={className} />;
+    case 'tiktok':
+      return <TikTokIcon className={className} />;
+    case 'facebook':
+      return <Facebook className={className} />;
+    case 'youtube':
+      return <Youtube className={className} />;
+  }
+}
 
 const NAV_LINKS = [
   { href: '/#conseguir', label: 'El programa' },
@@ -17,13 +46,7 @@ const NAV_LINKS = [
   { href: '/register', label: 'Registrarse' },
 ] as const;
 
-const SOCIAL_LINKS = [
-  { href: '#', label: 'Facebook', Icon: Facebook },
-  { href: '#', label: 'Instagram', Icon: Instagram },
-  { href: '#', label: 'YouTube', Icon: Youtube },
-] as const;
-
-export function SiteFooter({ user, className }: SiteFooterProps) {
+export function SiteFooter({ user, socialLinks = [], className }: SiteFooterProps) {
   const year = new Date().getFullYear();
 
   return (
@@ -93,7 +116,7 @@ export function SiteFooter({ user, className }: SiteFooterProps) {
               </div>
             </div>
 
-            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
               <div className="min-w-0">
                 <h3 className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
                   Navegación
@@ -125,26 +148,30 @@ export function SiteFooter({ user, className }: SiteFooterProps) {
                 </ul>
               </div>
 
-              <div className="min-w-0">
-                <h3 className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
-                  Síguenos
-                </h3>
-                <div className="flex flex-wrap gap-2.5">
-                  {SOCIAL_LINKS.map(({ href, label, Icon }) => (
-                    <a
-                      key={label}
-                      href={href}
-                      aria-label={label}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-300 sm:h-10 sm:w-10"
-                    >
-                      <Icon className="h-4 w-4" />
-                    </a>
-                  ))}
+              {socialLinks.length > 0 && (
+                <div>
+                  <h3 className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+                    Síguenos
+                  </h3>
+                  <div className="flex flex-wrap gap-2.5 lg:flex-nowrap">
+                    {socialLinks.map(({ href, label, platform }) => (
+                      <a
+                        key={platform}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={label}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-300 sm:h-10 sm:w-10"
+                      >
+                        <SocialBrandIcon platform={platform} className="h-4 w-4" />
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-4 text-xs leading-relaxed text-slate-500">
+                    Contenido, avances y comunidad en redes.
+                  </p>
                 </div>
-                <p className="mt-4 text-xs leading-relaxed text-slate-500">
-                  Contenido, avances y comunidad en redes.
-                </p>
-              </div>
+              )}
             </div>
           </div>
 

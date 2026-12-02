@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { saveSettings, type SaveSettingsResult } from '@/app/actions/admin/settings';
+import { socialSettingByKey } from '@/lib/social-links';
 import { toast } from 'sonner';
 
 type SettingRow = { key: string; value: string; label: string };
@@ -31,18 +32,25 @@ export function SettingsForm({ settings }: { settings: SettingRow[] }) {
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="_keys" value={settings.map((s) => s.key).join(',')} />
-      {settings.map((row) => (
-        <div key={row.key} className="space-y-2">
-          <Label htmlFor={row.key}>{row.label}</Label>
-          <Input
-            id={row.key}
-            name={row.key}
-            defaultValue={row.value ?? ''}
-            placeholder={row.label}
-            className="max-w-md"
-          />
-        </div>
-      ))}
+      {settings.map((row) => {
+        const social = socialSettingByKey(row.key);
+        return (
+          <div key={row.key} className="space-y-2">
+            <Label htmlFor={row.key}>{row.label}</Label>
+            <Input
+              id={row.key}
+              name={row.key}
+              type={social ? 'url' : 'text'}
+              inputMode={social ? 'url' : undefined}
+              autoComplete={social ? 'url' : undefined}
+              spellCheck={social ? false : undefined}
+              defaultValue={row.value ?? ''}
+              placeholder={social?.placeholder ?? row.label}
+              className="w-full"
+            />
+          </div>
+        );
+      })}
       <Button type="submit" disabled={isPending}>
         {isPending ? 'Guardando...' : 'Guardar Cambios'}
       </Button>
