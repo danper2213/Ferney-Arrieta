@@ -18,7 +18,7 @@ const fieldClass =
   'h-11 border-white/10 bg-slate-900/60 text-white placeholder:text-slate-500 focus-visible:border-blue-500/60 focus-visible:ring-blue-500/30';
 
 const SUCCESS_MESSAGE =
-  'Si existe una cuenta con ese correo, te enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja de entrada y spam.';
+  'Si existe una cuenta con ese correo, te enviamos un enlace para restablecer tu contraseña. Ábrelo y pulsa Continuar. Revisa también la carpeta de spam.';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
