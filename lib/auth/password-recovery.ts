@@ -66,5 +66,66 @@ export function normalizeAuthOrigin(origin: string): string {
 
 export function buildPasswordRecoveryRedirectTo(origin: string): string {
   const base = normalizeAuthOrigin(origin).replace(/\/$/, '');
+  // The email must link here with token_hash, not {{ .ConfirmationURL }}.
+  // ConfirmationURL is PKCE: it only opens in the browser that requested the
+  // email, and inbox scanners consume it before the person clicks.
   return `${base}/auth/callback?next=${encodeURIComponent('/reset-password')}`;
+}
+
+const AUTH_LINK_TYPES = new Set([
+  'signup',
+  'invite',
+  'magiclink',
+  'recovery',
+  'email_change',
+  'email',
+]);
+
+export function parseAuthLinkType(value: string | null | undefined): string | null {
+  if (!value || !AUTH_LINK_TYPES.has(value)) return null;
+  return value;
+}
+
+/**
+ * Supabase redirects failed email links back with error, error_code and
+ * error_description. Map those (and verifyOtp / exchangeCode errors) to Spanish.
+ */
+export function mapAuthLinkOpenError(
+  error: { message?: string; code?: string } | null | undefined,
+): string {
+  const message = (error?.message ?? '').toLowerCase();
+  const code = (error?.code ?? '').toLowerCase();
+
+  if (
+    code.includes('pkce') ||
+    message.includes('code verifier') ||
+    message.includes('code challenge') ||
+    message.includes('both auth code and code verifier')
+  ) {
+    return 'Este enlace solo se puede abrir en el mismo navegador donde pediste el cambio. Ábrelo ahí, o solicita uno nuevo y usa el botón del correo.';
+  }
+
+  if (
+    code === 'otp_expired' ||
+    message.includes('expired') ||
+    message.includes('invalid') ||
+    message.includes('already') ||
+    message.includes('not found')
+  ) {
+    return 'Este enlace ya no es válido. Pudo vencer, o tu correo lo abrió antes que tú. Solicita uno nuevo y pulsa el botón del mensaje, sin dejar que el correo lo abra solo.';
+  }
+
+  return 'No se pudo abrir el enlace. Solicita uno nuevo desde recuperar contraseña.';
+}
+
+export function mapAuthLinkRedirectError(
+  error: string | undefined,
+  errorCode: string | undefined,
+  errorDescription: string | undefined,
+): string | null {
+  if (!error && !errorCode && !errorDescription) return null;
+  return mapAuthLinkOpenError({
+    message: errorDescription || error,
+    code: errorCode,
+  });
 }
