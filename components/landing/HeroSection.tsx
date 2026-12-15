@@ -3,14 +3,34 @@
 import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import {
+  getHeroPrimaryCta,
+  getHeroSecondaryCta,
+  type LandingAuthRole,
+} from '@/lib/landing-auth-ctas';
 
 const HERO_BG_VIDEO = '/hero-background.mp4';
 
 const accordionBox =
   'relative h-[min(28vh,220px)] w-[min(11vh,88px)] sm:h-[min(36vh,280px)] sm:w-[min(14vh,120px)] md:h-[min(42vh,340px)] md:w-[min(16vh,150px)]';
 
-export function HeroSection() {
+export type HeroSectionProps = {
+  isAuthenticated?: boolean;
+  role?: LandingAuthRole;
+  isEnrolled?: boolean;
+  courseSlug?: string | null;
+};
+
+export function HeroSection({
+  isAuthenticated = false,
+  role = null,
+  isEnrolled = false,
+  courseSlug = null,
+}: HeroSectionProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const authState = { isAuthenticated, role, isEnrolled, courseSlug };
+  const primaryCta = getHeroPrimaryCta(authState);
+  const secondaryCta = getHeroSecondaryCta(authState);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -103,16 +123,16 @@ export function HeroSection() {
 
         <div className="hero-cta-enter mt-6 flex w-full max-w-sm flex-col items-stretch gap-2.5 px-1 sm:mt-8 sm:max-w-none sm:items-center sm:gap-3.5">
           <Link
-            href="#conseguir"
+            href={primaryCta.href}
             className="inline-flex min-h-12 items-center justify-center rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold tracking-wide text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] transition-all duration-300 hover:bg-blue-500 active:scale-[0.98] sm:min-h-0 sm:px-10 sm:py-3.5 sm:text-base sm:hover:scale-105"
           >
-            Quiero aprender acordeón
+            {primaryCta.label}
           </Link>
           <Link
-            href="/login"
+            href={secondaryCta.href}
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/35 bg-white/10 px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow-[0_0_24px_rgba(255,255,255,0.12)] backdrop-blur-md transition-all duration-300 hover:border-white/55 hover:bg-white/20 active:scale-[0.98] sm:min-h-0 sm:px-10 sm:py-3 sm:text-base sm:hover:scale-[1.03]"
           >
-            Iniciar sesión
+            {secondaryCta.label}
           </Link>
         </div>
       </div>

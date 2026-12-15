@@ -3,9 +3,15 @@ import Link from 'next/link';
 import { Facebook, Instagram, Youtube, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SocialLink, SocialPlatform } from '@/lib/social-links';
+import {
+  getFooterAuthCta,
+  getPanelHref,
+  shouldShowGuestAuthLinks,
+  type LandingAuthRole,
+} from '@/lib/landing-auth-ctas';
 
 type SiteFooterProps = {
-  user?: { email?: string | null } | null;
+  user?: { email?: string | null; role?: LandingAuthRole } | null;
   socialLinks?: SocialLink[];
   className?: string;
 };
@@ -48,6 +54,9 @@ const NAV_LINKS = [
 
 export function SiteFooter({ user, socialLinks = [], className }: SiteFooterProps) {
   const year = new Date().getFullYear();
+  const isAuthenticated = Boolean(user);
+  const authCta = getFooterAuthCta({ isAuthenticated, role: user?.role });
+  const showGuestAuthLinks = shouldShowGuestAuthLinks(isAuthenticated);
 
   return (
     <footer className={cn('relative overflow-hidden border-t border-white/10', className)}>
@@ -98,21 +107,12 @@ export function SiteFooter({ user, socialLinks = [], className }: SiteFooterProp
                   Quiero aprender acordeón
                   <ArrowUpRight className="h-4 w-4 shrink-0" />
                 </Link>
-                {user ? (
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white sm:min-h-0"
-                  >
-                    Ir al dashboard
-                  </Link>
-                ) : (
-                  <Link
-                    href="/login"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white sm:min-h-0"
-                  >
-                    Iniciar sesión
-                  </Link>
-                )}
+                <Link
+                  href={authCta.href}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white sm:min-h-0"
+                >
+                  {authCta.label}
+                </Link>
               </div>
             </div>
 
@@ -123,7 +123,7 @@ export function SiteFooter({ user, socialLinks = [], className }: SiteFooterProp
                 </h3>
                 <ul className="space-y-2.5">
                   {NAV_LINKS.filter((link) => {
-                    if (!user) return true;
+                    if (showGuestAuthLinks) return true;
                     return link.href !== '/login' && link.href !== '/register';
                   }).map((link) => (
                     <li key={link.href}>
@@ -135,13 +135,13 @@ export function SiteFooter({ user, socialLinks = [], className }: SiteFooterProp
                       </Link>
                     </li>
                   ))}
-                  {user && (
+                  {isAuthenticated && (
                     <li>
                       <Link
-                        href="/dashboard"
+                        href={getPanelHref(user?.role)}
                         className="inline-flex min-h-10 items-center text-sm text-slate-400 transition-colors hover:text-white sm:min-h-0"
                       >
-                        Dashboard
+                        {authCta.label}
                       </Link>
                     </li>
                   )}
