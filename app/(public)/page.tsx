@@ -46,7 +46,9 @@ type PublishedCourseRow = {
 
 async function loadLandingData() {
   const empty = {
+    isAuthenticated: false,
     userEmail: null as string | null,
+    userRole: null as string | null,
     enrolled: false,
     courseSlug: null as string | null,
     whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '',
@@ -71,6 +73,16 @@ async function loadLandingData() {
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
+    let userRole: string | null = null;
+    if (user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+      userRole = (profile as { role?: string | null } | null)?.role ?? null;
+    }
 
     let courses: PublishedCourseRow[] = [];
     const { data: coursesRaw, error: coursesError } = await supabase
@@ -172,7 +184,9 @@ async function loadLandingData() {
     }
 
     return {
+      isAuthenticated: Boolean(user),
       userEmail: user?.email ?? null,
+      userRole,
       enrolled,
       courseSlug: dominaCourse?.slug ?? null,
       whatsappNumber,
@@ -187,8 +201,17 @@ async function loadLandingData() {
 }
 
 export default async function LandingPage() {
-  const { userEmail, enrolled, courseSlug, whatsappNumber, socialLinks, plans, testimonials } =
-    await loadLandingData();
+  const {
+    isAuthenticated,
+    userEmail,
+    userRole,
+    enrolled,
+    courseSlug,
+    whatsappNumber,
+    socialLinks,
+    plans,
+    testimonials,
+  } = await loadLandingData();
   const offers = resolveLandingOffers(plans);
   const ganadorWhatsappUrl = buildWhatsAppUrl(
     whatsappNumber,
@@ -206,7 +229,12 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-screen max-w-[100vw] overflow-x-hidden bg-slate-950 text-white">
-      <HeroSection />
+      <HeroSection
+        isAuthenticated={isAuthenticated}
+        role={userRole}
+        isEnrolled={enrolled}
+        courseSlug={courseSlug}
+      />
       <OutcomesSection />
       <HowItWorksSection />
       <PlatformModulesSection />
@@ -247,13 +275,13 @@ export default async function LandingPage() {
 
         <div className="mt-8 text-center sm:mt-12">
           <Link
-            href="#elige"
+            href={enrolled && courseSlug ? `/course/${courseSlug}` : '#elige'}
             className={cn(
               'inline-flex min-h-11 w-full max-w-xs items-center justify-center gap-2 rounded-lg px-6 py-3 text-sm font-medium text-white transition-colors sm:min-h-0 sm:w-auto sm:text-base',
               ACCENT_BG
             )}
           >
-            Quiero aprender acordeón
+            {enrolled && courseSlug ? 'Continuar en el aula' : 'Quiero aprender acordeón'}
           </Link>
         </div>
       </LandingSection>
@@ -270,7 +298,10 @@ export default async function LandingPage() {
         isEnrolled={enrolled}
         courseSlug={courseSlug}
       />
-      <SiteFooter user={userEmail ? { email: userEmail } : null} socialLinks={socialLinks} />
+      <SiteFooter
+        user={isAuthenticated ? { email: userEmail, role: userRole } : null}
+        socialLinks={socialLinks}
+      />
     </div>
   );
 }

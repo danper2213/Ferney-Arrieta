@@ -20,6 +20,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { logout } from '@/app/login/actions';
+import { getPanelHref, getPanelLabel } from '@/lib/landing-auth-ctas';
 import { cn } from '@/lib/utils';
 import { LayoutDashboard, LogOut, Menu } from 'lucide-react';
 
@@ -107,11 +108,11 @@ function MobileNavSheet({
               </div>
               <SheetClose asChild>
                 <Link
-                  href={user.role === 'master' ? '/admin/dashboard' : '/dashboard'}
+                  href={getPanelHref(user.role)}
                   className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-medium hover:bg-muted"
                 >
                   <LayoutDashboard className="h-4 w-4" />
-                  {user.role === 'master' ? 'Panel de control' : 'Mi panel'}
+                  {getPanelLabel(user.role)}
                 </Link>
               </SheetClose>
               <SheetClose asChild>
@@ -228,11 +229,11 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
                   </div>
                   <DropdownMenuItem asChild>
                     <Link
-                      href={user.role === 'master' ? '/admin/dashboard' : '/dashboard'}
+                      href={getPanelHref(user.role)}
                       className="flex cursor-pointer items-center gap-2 focus:bg-accent focus:text-accent-foreground"
                     >
                       <LayoutDashboard className="h-4 w-4" />
-                      {user.role === 'master' ? 'Panel de control' : 'Mi Panel'}
+                      {getPanelLabel(user.role)}
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
