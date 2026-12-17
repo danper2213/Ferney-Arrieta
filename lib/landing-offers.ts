@@ -14,6 +14,21 @@ export type LandingOffer = {
   cta: string;
 };
 
+export type StoredLandingOffer = {
+  name: string;
+  tagline: string;
+  priceLabel: string;
+  includes: string[];
+  ideal: string;
+  cta: string;
+  paymentLink: string | null;
+};
+
+export const LANDING_OFFER_SETTING_KEYS: Record<LandingOfferKey, string> = {
+  ganador: 'landing_offer_ganador',
+  plataforma: 'landing_offer_plataforma',
+};
+
 const GANADOR_INCLUDES = [
   'Acceso a los 4 módulos',
   'Escalas',
@@ -66,59 +81,102 @@ const DEFAULTS: Record<LandingOfferKey, LandingOffer> = {
   plataforma: DEFAULT_PLATAFORMA,
 };
 
+export type StoredLandingOffers = {
+  ganador: StoredLandingOffer | null;
+  plataforma: StoredLandingOffer | null;
+};
+
 function filled(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? '';
   return trimmed.length > 0 ? trimmed : null;
 }
 
 function isGanadorPlan(plan: CoursePlan): boolean {
-  if (plan.plan_key === 'ganador') return true;
   return /ganador/i.test(`${plan.plan_key} ${plan.name}`);
 }
 
 function isPlataformaPlan(plan: CoursePlan): boolean {
-  if (plan.plan_key === 'plataforma') return true;
   const label = `${plan.plan_key} ${plan.name}`;
   return /anual|plataforma|acceso anual/i.test(label) && !/ganador|vip/i.test(label);
 }
 
-export function findLandingPlan(
-  plans: CoursePlan[],
-  key: LandingOfferKey
-): CoursePlan | undefined {
-  const matches = plans.filter((plan) =>
-    key === 'ganador' ? isGanadorPlan(plan) : isPlataformaPlan(plan)
+function findPaymentPlan(plans: CoursePlan[], key: LandingOfferKey): CoursePlan | undefined {
+  return plans.find((plan) =>
+    plan.is_active !== false && (key === 'ganador' ? isGanadorPlan(plan) : isPlataformaPlan(plan))
   );
-  return matches.find((plan) => plan.is_active) ?? matches[0];
 }
 
-function withPlan(base: LandingOffer, plan: CoursePlan | undefined): LandingOffer {
-  if (!plan || plan.is_active === false) {
-    return { ...base, paymentLink: null };
-  }
-
+function withPlanPayment(base: LandingOffer, plan: CoursePlan | undefined): LandingOffer {
   return {
     ...base,
-    name: filled(plan.name) ?? base.name,
-    tagline: filled(plan.tagline) ?? base.tagline,
-    priceLabel: filled(plan.price_label) ?? base.priceLabel,
-    comparisonPrice: filled(plan.price_label) ?? base.comparisonPrice,
-    paymentLink: filled(plan.payment_link),
-    includes: plan.features.length > 0 ? plan.features : base.includes,
-    ideal: filled(plan.description) ?? base.ideal,
-    cta: filled(plan.cta_label) ?? base.cta,
+    paymentLink: plan?.payment_link?.trim() || null,
   };
 }
 
-export function resolveLandingOffers(plans: CoursePlan[]): {
+function applyStored(base: LandingOffer, stored: StoredLandingOffer | null): LandingOffer {
+  if (!stored) return base;
+  return {
+    ...base,
+    name: stored.name,
+    tagline: stored.tagline,
+    priceLabel: stored.priceLabel,
+    comparisonPrice: stored.priceLabel,
+    includes: stored.includes,
+    ideal: stored.ideal,
+    cta: stored.cta,
+    paymentLink: stored.paymentLink,
+  };
+}
+
+export function parseStoredLandingOffer(value: string | null | undefined): StoredLandingOffer | null {
+  if (!value?.trim()) return null;
+  try {
+    const raw = JSON.parse(value) as Record<string, unknown>;
+    const name = filled(typeof raw.name === 'string' ? raw.name : '');
+    const tagline = filled(typeof raw.tagline === 'string' ? raw.tagline : '');
+    const priceLabel = filled(typeof raw.priceLabel === 'string' ? raw.priceLabel : '');
+    const ideal = filled(typeof raw.ideal === 'string' ? raw.ideal : '');
+    const cta = filled(typeof raw.cta === 'string' ? raw.cta : '');
+    const includes = Array.isArray(raw.includes)
+      ? raw.includes
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(Boolean)
+      : [];
+    if (!name || !tagline || !priceLabel || !ideal || !cta || includes.length === 0) return null;
+    const paymentLink =
+      typeof raw.paymentLink === 'string' && raw.paymentLink.trim() ? raw.paymentLink.trim() : null;
+    return { name, tagline, priceLabel, includes, ideal, cta, paymentLink };
+  } catch {
+    return null;
+  }
+}
+
+export function parseStoredLandingOffers(
+  rows: Array<{ key: string; value: string | null | undefined }>
+): StoredLandingOffers {
+  const byKey = new Map(rows.map((row) => [row.key, row.value]));
+  return {
+    ganador: parseStoredLandingOffer(byKey.get(LANDING_OFFER_SETTING_KEYS.ganador)),
+    plataforma: parseStoredLandingOffer(byKey.get(LANDING_OFFER_SETTING_KEYS.plataforma)),
+  };
+}
+
+export function resolveLandingOffers(
+  plans: CoursePlan[],
+  stored: StoredLandingOffers = { ganador: null, plataforma: null }
+): {
   ganador: LandingOffer;
   plataforma: LandingOffer;
 } {
-  const activePlans = plans.filter((plan) => plan.is_active !== false);
-
   return {
-    ganador: withPlan(DEFAULTS.ganador, findLandingPlan(activePlans, 'ganador')),
-    plataforma: withPlan(DEFAULTS.plataforma, findLandingPlan(activePlans, 'plataforma')),
+    ganador: applyStored(
+      withPlanPayment(DEFAULTS.ganador, findPaymentPlan(plans, 'ganador')),
+      stored.ganador
+    ),
+    plataforma: applyStored(
+      withPlanPayment(DEFAULTS.plataforma, findPaymentPlan(plans, 'plataforma')),
+      stored.plataforma
+    ),
   };
 }
 

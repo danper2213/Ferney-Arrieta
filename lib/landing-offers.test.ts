@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CoursePlan } from '@/lib/course-plans';
-import { findLandingPlan, resolveLandingOffers } from '@/lib/landing-offers';
+import { resolveLandingOffers, type StoredLandingOffer } from '@/lib/landing-offers';
 
 function plan(overrides: Partial<CoursePlan>): CoursePlan {
   return {
@@ -22,75 +22,71 @@ function plan(overrides: Partial<CoursePlan>): CoursePlan {
   };
 }
 
+const storedGanador: StoredLandingOffer = {
+  name: 'Ganador editado',
+  tagline: 'Nuevo subtítulo',
+  priceLabel: '$10 / mes',
+  includes: ['Clase editada'],
+  ideal: 'Para quien ya guardó el texto.',
+  cta: 'Quiero este',
+  paymentLink: 'https://pay.example/editado',
+};
+
 describe('resolveLandingOffers', () => {
-  it('uses the built-in copy when no plans exist', () => {
-    const offers = resolveLandingOffers([]);
-
-    expect(offers.ganador.name).toBe('Programa Ganador');
-    expect(offers.ganador.priceLabel).toBe('$300.000 / mes');
-    expect(offers.ganador.paymentLink).toBeNull();
-    expect(offers.plataforma.name).toBe('Plataforma');
-    expect(offers.plataforma.cta).toBe('Quiero la Plataforma');
-  });
-
-  it('overlays the stored fields of the two landing programs', () => {
+  it('keeps the original landing copy when plans have other text', () => {
     const offers = resolveLandingOffers([
       plan({
-        plan_key: 'ganador',
         name: 'Ganador Plus',
         tagline: 'Con clases en vivo',
-        description: 'Para quien quiere acompañamiento.',
-        features: ['Clases en vivo'],
-        price_label: '$300.000 / mes',
+        description: 'Texto de mentoría',
+        features: ['Mentorías grupales'],
+        price_label: '$1',
         payment_link: 'https://pay.example/ganador',
-        cta_label: 'Quiero empezar',
+        cta_label: 'Otro botón',
       }),
       plan({
         id: 'plan-2',
         plan_key: 'anual',
-        name: 'Acceso anual',
-        tagline: 'A tu ritmo',
-        description: 'Para estudiar solo.',
+        name: 'Acceso Anual',
         features: ['12 meses'],
-        price_label: '$500.000 / año',
+        price_label: '$2',
         payment_link: 'https://pay.example/anual',
-        cta_label: 'Quiero el acceso',
       }),
     ]);
 
-    expect(offers.ganador).toMatchObject({
-      name: 'Ganador Plus',
-      tagline: 'Con clases en vivo',
-      priceLabel: '$300.000 / mes',
-      comparisonPrice: '$300.000 / mes',
-      paymentLink: 'https://pay.example/ganador',
-      includes: ['Clases en vivo'],
-      ideal: 'Para quien quiere acompañamiento.',
-      cta: 'Quiero empezar',
-    });
-    expect(offers.plataforma.name).toBe('Acceso anual');
+    expect(offers.ganador.name).toBe('Programa Ganador');
+    expect(offers.ganador.priceLabel).toBe('$300.000 / mes');
+    expect(offers.ganador.includes).toContain('4 clases virtuales en vivo al mes');
+    expect(offers.ganador.cta).toBe('Quiero el Programa Ganador');
+    expect(offers.ganador.paymentLink).toBe('https://pay.example/ganador');
+    expect(offers.plataforma.name).toBe('Plataforma');
+    expect(offers.plataforma.priceLabel).toBe('$500.000 / año');
     expect(offers.plataforma.paymentLink).toBe('https://pay.example/anual');
   });
 
-  it('ignores inactive plans and VIP plans', () => {
+  it('uses a saved offer only after it is stored from the admin editor', () => {
+    const offers = resolveLandingOffers([], { ganador: storedGanador, plataforma: null });
+
+    expect(offers.ganador).toMatchObject({
+      name: 'Ganador editado',
+      priceLabel: '$10 / mes',
+      comparisonPrice: '$10 / mes',
+      includes: ['Clase editada'],
+      paymentLink: 'https://pay.example/editado',
+    });
+    expect(offers.plataforma.name).toBe('Plataforma');
+  });
+
+  it('ignores VIP plans when looking up the payment link', () => {
     const offers = resolveLandingOffers([
       plan({
         plan_key: 'vip',
         name: 'Programa VIP',
-        price_label: '$9',
-        is_active: true,
-      }),
-      plan({
-        id: 'plan-off',
-        plan_key: 'plataforma',
-        name: 'Oculta',
-        price_label: '$1',
-        is_active: false,
+        payment_link: 'https://pay.example/vip',
       }),
     ]);
 
-    expect(offers.plataforma.name).toBe('Plataforma');
-    expect(offers.plataforma.priceLabel).toBe('$500.000 / año');
-    expect(findLandingPlan([plan({ plan_key: 'vip', name: 'Programa VIP' })], 'plataforma')).toBeUndefined();
+    expect(offers.plataforma.paymentLink).toBeNull();
+    expect(offers.ganador.paymentLink).toBeNull();
   });
 });

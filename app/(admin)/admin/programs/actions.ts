@@ -3,13 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { getCoursePlans } from '@/app/(admin)/admin/courses/[courseId]/course-plans-actions';
-import { normalizePlanFeatures } from '@/lib/course-plans';
-import { findLandingPlan, type LandingOfferKey } from '@/lib/landing-offers';
-import { isMissingColumnError, isMissingRelationError } from '@/lib/supabase/schema-fallback';
+import { LANDING_OFFER_SETTING_KEYS, type LandingOfferKey } from '@/lib/landing-offers';
 
 const programSchema = z.object({
-  planId: z.string().trim().min(1).nullable(),
   name: z.string().trim().min(2, 'El nombre es demasiado corto').max(80),
   tagline: z.string().trim().min(1, 'Escribe un subtítulo').max(160),
   priceLabel: z.string().trim().min(1, 'Escribe el precio').max(60),
@@ -20,16 +16,13 @@ const programSchema = z.object({
 });
 
 const payloadSchema = z.object({
-  courseId: z.string().trim().min(1),
   ganador: programSchema,
   plataforma: programSchema,
 });
 
 export type LandingProgramInput = z.infer<typeof programSchema>;
 
-export type SaveLandingProgramsResult =
-  | { success: true; warning?: string }
-  | { error: string };
+export type SaveLandingProgramsResult = { success: true } | { error: string };
 
 async function requireMaster() {
   const supabase = await createClient();
@@ -51,27 +44,16 @@ async function requireMaster() {
   return { error: null, supabase };
 }
 
-function rowFromInput(
-  courseId: string,
-  key: LandingOfferKey,
-  input: LandingProgramInput,
-  orderIndex: number
-) {
-  return {
-    course_id: courseId,
-    plan_key: key,
+function serialize(input: LandingProgramInput) {
+  return JSON.stringify({
     name: input.name,
     tagline: input.tagline,
-    description: input.ideal,
-    features: normalizePlanFeatures(input.includes),
-    price_label: input.priceLabel,
-    payment_link: input.paymentLink.trim() || null,
-    cta_label: input.cta,
-    is_active: true,
-    is_highlighted: key === 'ganador',
-    order_index: orderIndex,
-    updated_at: new Date().toISOString(),
-  };
+    priceLabel: input.priceLabel,
+    includes: input.includes,
+    ideal: input.ideal,
+    cta: input.cta,
+    paymentLink: input.paymentLink.trim() || null,
+  });
 }
 
 export async function saveLandingPrograms(
@@ -85,64 +67,41 @@ export async function saveLandingPrograms(
     return { error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
   }
 
-  const { courseId, ganador, plataforma } = parsed.data;
-  const existing = await getCoursePlans(courseId);
-  let ctaColumnMissing = false;
+  const entries: Array<[LandingOfferKey, LandingProgramInput]> = [
+    ['ganador', parsed.data.ganador],
+    ['plataforma', parsed.data.plataforma],
+  ];
 
-  const saveOne = async (key: LandingOfferKey, program: LandingProgramInput, orderIndex: number) => {
-    const matched =
-      (program.planId ? existing.find((plan) => plan.id === program.planId) : undefined) ??
-      findLandingPlan(existing, key);
-    const row = rowFromInput(courseId, key, program, matched?.order_index ?? orderIndex);
+  for (const [key, program] of entries) {
+    const settingKey = LANDING_OFFER_SETTING_KEYS[key];
+    const value = serialize(program);
+    const label = key === 'ganador' ? 'Programa Ganador' : 'Plataforma';
 
-    const write = async (includeCta: boolean) => {
-      const { cta_label: ctaLabel, plan_key: planKey, course_id: courseIdValue, ...editable } = row;
-      const shared = includeCta ? { ...editable, cta_label: ctaLabel } : editable;
+    const { data: updated, error: updateError } = await auth.supabase
+      .from('app_settings')
+      .update({ value })
+      .eq('key', settingKey)
+      .select('key');
 
-      if (matched) {
-        return auth.supabase!.from('course_plans').update(shared).eq('id', matched.id);
-      }
+    if (updateError) {
+      console.error('saveLandingPrograms update:', updateError);
+      return { error: `No se pudo guardar ${program.name}` };
+    }
 
-      return auth.supabase!.from('course_plans').insert({
-        ...shared,
-        plan_key: planKey,
-        course_id: courseIdValue,
+    if ((updated ?? []).length === 0) {
+      const { error: insertError } = await auth.supabase.from('app_settings').insert({
+        key: settingKey,
+        value,
+        label,
       });
-    };
-
-    let result = await write(!ctaColumnMissing);
-    if (result.error && isMissingColumnError(result.error) && !ctaColumnMissing) {
-      ctaColumnMissing = true;
-      result = await write(false);
-    }
-
-    if (result.error) {
-      if (isMissingRelationError(result.error)) {
-        return 'Aplica la migración de course_plans en Supabase antes de guardar los programas.';
+      if (insertError) {
+        console.error('saveLandingPrograms insert:', insertError);
+        return { error: `No se pudo guardar ${program.name}` };
       }
-      console.error('saveLandingPrograms:', result.error);
-      return `No se pudo guardar ${program.name}`;
     }
-
-    return null;
-  };
-
-  const ganadorError = await saveOne('ganador', ganador, 0);
-  if (ganadorError) return { error: ganadorError };
-  const plataformaError = await saveOne('plataforma', plataforma, 1);
-  if (plataformaError) return { error: plataformaError };
+  }
 
   revalidatePath('/');
   revalidatePath('/admin/programs');
-  revalidatePath(`/admin/courses/${courseId}`);
-
-  if (ctaColumnMissing) {
-    return {
-      success: true,
-      warning:
-        'Se guardó la información, excepto el texto de los botones. Aplica la migración 20261217180000_course_plans_cta_label.sql en Supabase.',
-    };
-  }
-
   return { success: true };
 }

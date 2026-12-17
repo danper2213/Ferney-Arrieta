@@ -15,7 +15,12 @@ import { FaqSection } from '@/components/landing/FaqSection';
 import { ClosingCtaSection } from '@/components/landing/ClosingCtaSection';
 import { LandingSection, SectionEyebrow, SectionLead, SectionTitle } from '@/components/landing/LandingSection';
 import { parseCoursePlanRow, type CoursePlan } from '@/lib/course-plans';
-import { resolveLandingOffers } from '@/lib/landing-offers';
+import {
+  LANDING_OFFER_SETTING_KEYS,
+  parseStoredLandingOffers,
+  resolveLandingOffers,
+  type StoredLandingOffers,
+} from '@/lib/landing-offers';
 import { isMissingColumnError, isMissingRelationError } from '@/lib/supabase/schema-fallback';
 import { resolveBunnyVideoThumbnailUrl } from '@/lib/bunny/thumbnail';
 import {
@@ -54,6 +59,7 @@ async function loadLandingData() {
     whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '',
     socialLinks: [] as SocialLink[],
     plans: [] as CoursePlan[],
+    storedOffers: { ganador: null, plataforma: null } as StoredLandingOffers,
     testimonials: [] as Array<{
       id: string;
       person_name: string;
@@ -116,7 +122,11 @@ async function loadLandingData() {
     const { data: appSettings } = await supabase
       .from('app_settings')
       .select('key, value')
-      .in('key', ['whatsapp_support_number', ...SOCIAL_SETTINGS.map((item) => item.key)]);
+      .in('key', [
+        'whatsapp_support_number',
+        ...SOCIAL_SETTINGS.map((item) => item.key),
+        ...Object.values(LANDING_OFFER_SETTING_KEYS),
+      ]);
     const settingsRows = (appSettings ?? []) as { key: string; value: string | null }[];
     const whatsappNumber =
       settingsRows.find((row) => row.key === 'whatsapp_support_number')?.value?.trim() ??
@@ -192,6 +202,7 @@ async function loadLandingData() {
       whatsappNumber,
       socialLinks,
       plans,
+      storedOffers: parseStoredLandingOffers(settingsRows),
       testimonials,
     };
   } catch (error) {
@@ -210,9 +221,10 @@ export default async function LandingPage() {
     whatsappNumber,
     socialLinks,
     plans,
+    storedOffers,
     testimonials,
   } = await loadLandingData();
-  const offers = resolveLandingOffers(plans);
+  const offers = resolveLandingOffers(plans, storedOffers);
   const ganadorWhatsappUrl = buildWhatsAppUrl(
     whatsappNumber,
     interestWhatsAppMessage(offers.ganador.name)

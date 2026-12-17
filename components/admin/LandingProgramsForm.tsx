@@ -23,8 +23,6 @@ type ProgramFormState = Omit<LandingProgramDraft, 'includes'> & {
 };
 
 type LandingProgramsFormProps = {
-  courseId: string;
-  courseTitle: string;
   programs: [LandingProgramDraft, LandingProgramDraft];
 };
 
@@ -35,11 +33,7 @@ function lines(value: string) {
     .filter(Boolean);
 }
 
-export function LandingProgramsForm({
-  courseId,
-  courseTitle,
-  programs,
-}: LandingProgramsFormProps) {
+export function LandingProgramsForm({ programs }: LandingProgramsFormProps) {
   const router = useRouter();
   const [drafts, setDrafts] = useState<ProgramFormState[]>(() =>
     programs.map((program) => ({
@@ -59,9 +53,7 @@ export function LandingProgramsForm({
     const [ganador, plataforma] = drafts;
     startTransition(async () => {
       const result = await saveLandingPrograms({
-        courseId,
         ganador: {
-          planId: ganador.planId,
           name: ganador.name,
           tagline: ganador.tagline,
           priceLabel: ganador.priceLabel,
@@ -71,7 +63,6 @@ export function LandingProgramsForm({
           paymentLink: ganador.paymentLink,
         },
         plataforma: {
-          planId: plataforma.planId,
           name: plataforma.name,
           tagline: plataforma.tagline,
           priceLabel: plataforma.priceLabel,
@@ -87,11 +78,7 @@ export function LandingProgramsForm({
         return;
       }
 
-      if (result.warning) {
-        toast.warning(result.warning);
-      } else {
-        toast.success('Programas actualizados en la página de inicio');
-      }
+      toast.success('Programas actualizados en la página de inicio');
       router.refresh();
     });
   };
@@ -99,8 +86,7 @@ export function LandingProgramsForm({
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Estos textos aparecen en la página de inicio, en las tarjetas de los dos programas del
-        curso <span className="font-medium text-foreground">{courseTitle}</span>. Un beneficio por
+        El formulario empieza con el texto que ya se ve en la página de inicio. Un beneficio por
         línea. Si el enlace de pago queda vacío, el botón abre WhatsApp.
       </p>
 
