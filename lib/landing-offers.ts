@@ -24,10 +24,17 @@ export type StoredLandingOffer = {
   paymentLink: string | null;
 };
 
-export const LANDING_OFFER_SETTING_KEYS: Record<LandingOfferKey, string> = {
-  ganador: 'landing_offer_ganador',
-  plataforma: 'landing_offer_plataforma',
+export const LANDING_COPY_PLAN_KEYS: Record<LandingOfferKey, string> = {
+  ganador: 'landing_copy_ganador',
+  plataforma: 'landing_copy_plataforma',
 };
+
+export function isLandingCopyPlan(plan: { plan_key: string }): boolean {
+  return (
+    plan.plan_key === LANDING_COPY_PLAN_KEYS.ganador ||
+    plan.plan_key === LANDING_COPY_PLAN_KEYS.plataforma
+  );
+}
 
 const GANADOR_INCLUDES = [
   'Acceso a los 4 módulos',
@@ -92,10 +99,12 @@ function filled(value: string | null | undefined): string | null {
 }
 
 function isGanadorPlan(plan: CoursePlan): boolean {
+  if (isLandingCopyPlan(plan)) return false;
   return /ganador/i.test(`${plan.plan_key} ${plan.name}`);
 }
 
 function isPlataformaPlan(plan: CoursePlan): boolean {
+  if (isLandingCopyPlan(plan)) return false;
   const label = `${plan.plan_key} ${plan.name}`;
   return /anual|plataforma|acceso anual/i.test(label) && !/ganador|vip/i.test(label);
 }
@@ -151,30 +160,29 @@ export function parseStoredLandingOffer(value: string | null | undefined): Store
   }
 }
 
-export function parseStoredLandingOffers(
-  rows: Array<{ key: string; value: string | null | undefined }>
-): StoredLandingOffers {
-  const byKey = new Map(rows.map((row) => [row.key, row.value]));
+export function storedOffersFromPlans(plans: CoursePlan[]): StoredLandingOffers {
+  const ganador = plans.find((plan) => plan.plan_key === LANDING_COPY_PLAN_KEYS.ganador);
+  const plataforma = plans.find((plan) => plan.plan_key === LANDING_COPY_PLAN_KEYS.plataforma);
   return {
-    ganador: parseStoredLandingOffer(byKey.get(LANDING_OFFER_SETTING_KEYS.ganador)),
-    plataforma: parseStoredLandingOffer(byKey.get(LANDING_OFFER_SETTING_KEYS.plataforma)),
+    ganador: parseStoredLandingOffer(ganador?.description),
+    plataforma: parseStoredLandingOffer(plataforma?.description),
   };
 }
 
-export function resolveLandingOffers(
-  plans: CoursePlan[],
-  stored: StoredLandingOffers = { ganador: null, plataforma: null }
-): {
+export function resolveLandingOffers(plans: CoursePlan[]): {
   ganador: LandingOffer;
   plataforma: LandingOffer;
 } {
+  const stored = storedOffersFromPlans(plans);
+  const paymentPlans = plans.filter((plan) => !isLandingCopyPlan(plan));
+
   return {
     ganador: applyStored(
-      withPlanPayment(DEFAULTS.ganador, findPaymentPlan(plans, 'ganador')),
+      withPlanPayment(DEFAULTS.ganador, findPaymentPlan(paymentPlans, 'ganador')),
       stored.ganador
     ),
     plataforma: applyStored(
-      withPlanPayment(DEFAULTS.plataforma, findPaymentPlan(plans, 'plataforma')),
+      withPlanPayment(DEFAULTS.plataforma, findPaymentPlan(paymentPlans, 'plataforma')),
       stored.plataforma
     ),
   };

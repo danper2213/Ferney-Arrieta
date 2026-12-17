@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CoursePlan } from '@/lib/course-plans';
-import { resolveLandingOffers, type StoredLandingOffer } from '@/lib/landing-offers';
+import { LANDING_COPY_PLAN_KEYS, resolveLandingOffers, type StoredLandingOffer } from '@/lib/landing-offers';
 
 function plan(overrides: Partial<CoursePlan>): CoursePlan {
   return {
@@ -59,13 +59,21 @@ describe('resolveLandingOffers', () => {
     expect(offers.ganador.includes).toContain('4 clases virtuales en vivo al mes');
     expect(offers.ganador.cta).toBe('Quiero el Programa Ganador');
     expect(offers.ganador.paymentLink).toBe('https://pay.example/ganador');
+    expect(offers.ganador.includes).not.toContain('Mentorías grupales');
     expect(offers.plataforma.name).toBe('Plataforma');
     expect(offers.plataforma.priceLabel).toBe('$500.000 / año');
     expect(offers.plataforma.paymentLink).toBe('https://pay.example/anual');
   });
 
   it('uses a saved offer only after it is stored from the admin editor', () => {
-    const offers = resolveLandingOffers([], { ganador: storedGanador, plataforma: null });
+    const offers = resolveLandingOffers([
+      plan({
+        plan_key: LANDING_COPY_PLAN_KEYS.ganador,
+        name: 'Oferta de la página de inicio',
+        description: JSON.stringify(storedGanador),
+        payment_link: 'https://pay.example/no-usar',
+      }),
+    ]);
 
     expect(offers.ganador).toMatchObject({
       name: 'Ganador editado',

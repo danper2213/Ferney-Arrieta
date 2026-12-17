@@ -23,6 +23,7 @@ type ProgramFormState = Omit<LandingProgramDraft, 'includes'> & {
 };
 
 type LandingProgramsFormProps = {
+  courseId: string;
   programs: [LandingProgramDraft, LandingProgramDraft];
 };
 
@@ -33,7 +34,7 @@ function lines(value: string) {
     .filter(Boolean);
 }
 
-export function LandingProgramsForm({ programs }: LandingProgramsFormProps) {
+export function LandingProgramsForm({ courseId, programs }: LandingProgramsFormProps) {
   const router = useRouter();
   const [drafts, setDrafts] = useState<ProgramFormState[]>(() =>
     programs.map((program) => ({
@@ -52,7 +53,9 @@ export function LandingProgramsForm({ programs }: LandingProgramsFormProps) {
   const save = () => {
     const [ganador, plataforma] = drafts;
     startTransition(async () => {
+      try {
       const result = await saveLandingPrograms({
+        courseId,
         ganador: {
           name: ganador.name,
           tagline: ganador.tagline,
@@ -80,6 +83,10 @@ export function LandingProgramsForm({ programs }: LandingProgramsFormProps) {
 
       toast.success('Programas actualizados en la página de inicio');
       router.refresh();
+      } catch (error) {
+        console.error(error);
+        toast.error('No se pudieron guardar los programas. Intenta de nuevo.');
+      }
     });
   };
 

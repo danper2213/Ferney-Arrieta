@@ -20,6 +20,7 @@ import { CourseLandingDetailsForm } from '@/components/admin/CourseLandingDetail
 import { CoursePlansManager } from '@/components/admin/CoursePlansManager';
 import { normalizeProgramContent } from '@/lib/course-program-content';
 import { getCoursePlans } from '@/app/(admin)/admin/courses/[courseId]/course-plans-actions';
+import { isLandingCopyPlan } from '@/lib/landing-offers';
 import { resolveBunnyVideoThumbnailUrl } from '@/app/actions/bunny';
 import { type LessonResource } from '@/lib/lesson-resources';
 import { BookOpen, Paperclip, Video } from 'lucide-react';
@@ -340,7 +341,7 @@ export default async function CourseEditPage({
 
       <CoursePlansManager
         courseId={courseId}
-        initialPlans={coursePlans}
+        initialPlans={coursePlans.filter((plan) => !isLandingCopyPlan(plan))}
       />
 
       <CourseProgramContentForm

@@ -2,12 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { getCoursePlans } from '@/app/(admin)/admin/courses/[courseId]/course-plans-actions';
 import { LandingProgramsForm } from '@/components/admin/LandingProgramsForm';
-import {
-  LANDING_OFFER_SETTING_KEYS,
-  parseStoredLandingOffers,
-  pickLandingCourse,
-  resolveLandingOffers,
-} from '@/lib/landing-offers';
+import { pickLandingCourse, resolveLandingOffers } from '@/lib/landing-offers';
 
 export default async function AdminProgramsPage() {
   const supabase = await createClient();
@@ -31,16 +26,10 @@ export default async function AdminProgramsPage() {
     redirect('/dashboard');
   }
 
-  const [{ data: coursesRaw = [] }, { data: settingsRaw = [] }] = await Promise.all([
-    supabase
-      .from('courses')
-      .select('id, title, slug, is_published')
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('app_settings')
-      .select('key, value')
-      .in('key', Object.values(LANDING_OFFER_SETTING_KEYS)),
-  ]);
+  const { data: coursesRaw = [] } = await supabase
+    .from('courses')
+    .select('id, title, slug, is_published')
+    .order('created_at', { ascending: true });
 
   const courses = (coursesRaw ?? []) as {
     id: string;
@@ -50,10 +39,7 @@ export default async function AdminProgramsPage() {
   }[];
   const course = pickLandingCourse(courses);
   const plans = course ? await getCoursePlans(course.id) : [];
-  const offers = resolveLandingOffers(
-    plans,
-    parseStoredLandingOffers((settingsRaw ?? []) as { key: string; value: string | null }[])
-  );
+  const offers = resolveLandingOffers(plans);
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -65,7 +51,13 @@ export default async function AdminProgramsPage() {
         </p>
       </div>
 
+      {!course ? (
+        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+          Primero crea un curso. Los textos de la página de inicio se guardan junto a ese curso.
+        </p>
+      ) : (
       <LandingProgramsForm
+        courseId={course.id}
         programs={[
           {
             key: 'ganador',
@@ -91,6 +83,7 @@ export default async function AdminProgramsPage() {
           },
         ]}
       />
+      )}
     </div>
   );
 }
