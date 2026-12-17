@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   BookOpen,
+  Sparkles,
   Users,
   MessageCircle,
   Settings,
@@ -16,6 +17,7 @@ import { logout } from '@/app/login/actions';
 const navItems = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/courses', label: 'Cursos', icon: BookOpen },
+  { href: '/admin/programs', label: 'Programas', icon: Sparkles },
   { href: '/admin/testimonials', label: 'Testimonios', icon: MessageCircle },
   { href: '/admin/students', label: 'Estudiantes', icon: Users },
   { href: '/admin/settings', label: 'Configuración', icon: Settings },

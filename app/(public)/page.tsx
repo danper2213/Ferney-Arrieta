@@ -236,7 +236,7 @@ export default async function LandingPage() {
         courseSlug={courseSlug}
       />
       <OutcomesSection />
-      <HowItWorksSection />
+      <HowItWorksSection liveProgramName={offers.ganador.name} />
       <PlatformModulesSection />
       <ForYouSection />
       <ChoosePlanSection

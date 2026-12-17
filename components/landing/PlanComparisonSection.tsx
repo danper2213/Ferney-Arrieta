@@ -34,8 +34,8 @@ export function PlanComparisonSection({ ganador, plataforma }: PlanComparisonSec
           <thead>
             <tr className="border-b border-slate-800">
               <th className="px-4 py-4 font-semibold text-slate-400 sm:px-6"> </th>
-              <th className="px-4 py-4 font-bold text-blue-300 sm:px-6">Plataforma</th>
-              <th className="px-4 py-4 font-bold text-emerald-300 sm:px-6">Programa Ganador</th>
+              <th className="px-4 py-4 font-bold text-blue-300 sm:px-6">{plataforma.name}</th>
+              <th className="px-4 py-4 font-bold text-emerald-300 sm:px-6">{ganador.name}</th>
             </tr>
           </thead>
           <tbody>
@@ -66,10 +66,10 @@ export function PlanComparisonSection({ ganador, plataforma }: PlanComparisonSec
       <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-slate-700/50 bg-slate-900/70 px-4 py-5 text-center sm:px-6">
         <p className="text-sm font-semibold text-white sm:text-base">¿No sabes cuál elegir?</p>
         <p className="mt-2 text-sm leading-relaxed text-slate-400 sm:text-base">
-          Si quieres aprender por tu cuenta → <span className="text-blue-300">Plataforma</span>.
+          Si quieres aprender por tu cuenta → <span className="text-blue-300">{plataforma.name}</span>.
           <br className="hidden sm:block" />{' '}
           Si quieres tener clases en vivo y acompañamiento →{' '}
-          <span className="text-emerald-300">Programa Ganador</span>.
+          <span className="text-emerald-300">{ganador.name}</span>.
         </p>
       </div>
     </LandingSection>

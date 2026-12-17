@@ -28,7 +28,7 @@ const STEPS = [
   },
 ];
 
-export function HowItWorksSection() {
+export function HowItWorksSection({ liveProgramName = 'Programa Ganador' }: { liveProgramName?: string }) {
   return (
     <LandingSection id="como-funciona" tone="alt">
       <SectionEyebrow>Tu método</SectionEyebrow>
@@ -69,7 +69,7 @@ export function HowItWorksSection() {
           </span>
           <div className="min-w-0">
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">
-              04 · Si eliges Programa Ganador
+              04 · Si eliges {liveProgramName}
             </p>
             <h3 className="mb-2 text-xl font-bold text-white sm:text-2xl">
               Además de la plataforma, tienes clases en vivo

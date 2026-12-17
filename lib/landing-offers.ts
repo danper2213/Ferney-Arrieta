@@ -61,14 +61,52 @@ const DEFAULT_PLATAFORMA: LandingOffer = {
   cta: 'Quiero la Plataforma',
 };
 
-function matchPlan(plans: CoursePlan[], test: (plan: CoursePlan) => boolean) {
-  return plans.find((plan) => plan.is_active !== false && test(plan));
+const DEFAULTS: Record<LandingOfferKey, LandingOffer> = {
+  ganador: DEFAULT_GANADOR,
+  plataforma: DEFAULT_PLATAFORMA,
+};
+
+function filled(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return trimmed.length > 0 ? trimmed : null;
 }
 
-function withPlanPayment(base: LandingOffer, plan: CoursePlan | undefined): LandingOffer {
+function isGanadorPlan(plan: CoursePlan): boolean {
+  if (plan.plan_key === 'ganador') return true;
+  return /ganador/i.test(`${plan.plan_key} ${plan.name}`);
+}
+
+function isPlataformaPlan(plan: CoursePlan): boolean {
+  if (plan.plan_key === 'plataforma') return true;
+  const label = `${plan.plan_key} ${plan.name}`;
+  return /anual|plataforma|acceso anual/i.test(label) && !/ganador|vip/i.test(label);
+}
+
+export function findLandingPlan(
+  plans: CoursePlan[],
+  key: LandingOfferKey
+): CoursePlan | undefined {
+  const matches = plans.filter((plan) =>
+    key === 'ganador' ? isGanadorPlan(plan) : isPlataformaPlan(plan)
+  );
+  return matches.find((plan) => plan.is_active) ?? matches[0];
+}
+
+function withPlan(base: LandingOffer, plan: CoursePlan | undefined): LandingOffer {
+  if (!plan || plan.is_active === false) {
+    return { ...base, paymentLink: null };
+  }
+
   return {
     ...base,
-    paymentLink: plan?.payment_link?.trim() || null,
+    name: filled(plan.name) ?? base.name,
+    tagline: filled(plan.tagline) ?? base.tagline,
+    priceLabel: filled(plan.price_label) ?? base.priceLabel,
+    comparisonPrice: filled(plan.price_label) ?? base.comparisonPrice,
+    paymentLink: filled(plan.payment_link),
+    includes: plan.features.length > 0 ? plan.features : base.includes,
+    ideal: filled(plan.description) ?? base.ideal,
+    cta: filled(plan.cta_label) ?? base.cta,
   };
 }
 
@@ -76,18 +114,22 @@ export function resolveLandingOffers(plans: CoursePlan[]): {
   ganador: LandingOffer;
   plataforma: LandingOffer;
 } {
-  const ganadorPlan = matchPlan(plans, (plan) =>
-    /ganador/i.test(`${plan.plan_key} ${plan.name}`)
-  );
-  const plataformaPlan = matchPlan(
-    plans,
-    (plan) =>
-      /anual|plataforma|acceso anual/i.test(`${plan.plan_key} ${plan.name}`) &&
-      !/ganador|vip/i.test(`${plan.plan_key} ${plan.name}`)
-  );
+  const activePlans = plans.filter((plan) => plan.is_active !== false);
 
   return {
-    ganador: withPlanPayment(DEFAULT_GANADOR, ganadorPlan),
-    plataforma: withPlanPayment(DEFAULT_PLATAFORMA, plataformaPlan),
+    ganador: withPlan(DEFAULTS.ganador, findLandingPlan(activePlans, 'ganador')),
+    plataforma: withPlan(DEFAULTS.plataforma, findLandingPlan(activePlans, 'plataforma')),
   };
+}
+
+export function pickLandingCourse<T extends { title: string; slug: string; is_published?: boolean }>(
+  courses: T[]
+): T | null {
+  const published = courses.filter((course) => course.is_published !== false);
+  const pool = published.length > 0 ? published : courses;
+  return (
+    pool.find((course) => /domina|acorde[oó]n/i.test(`${course.slug} ${course.title}`)) ??
+    pool[0] ??
+    null
+  );
 }
