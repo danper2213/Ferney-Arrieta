@@ -8,6 +8,7 @@ export type CoursePlan = {
   features: string[];
   price_label: string;
   payment_link: string | null;
+  cta_label: string;
   badge: string | null;
   is_highlighted: boolean;
   is_active: boolean;
@@ -120,6 +121,7 @@ export function parseCoursePlanRow(row: Record<string, unknown>): CoursePlan {
     features: normalizePlanFeatures(row.features),
     price_label: String(row.price_label ?? ''),
     payment_link: (row.payment_link as string | null) ?? null,
+    cta_label: String(row.cta_label ?? ''),
     badge: (row.badge as string | null) ?? null,
     is_highlighted: Boolean(row.is_highlighted),
     is_active: row.is_active !== false,
