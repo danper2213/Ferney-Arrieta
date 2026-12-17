@@ -120,6 +120,8 @@ export function resolveSocialLinks(
   return links;
 }
 
+const LANDING_PROGRAM_KEYS = new Set(['landing_offer_ganador', 'landing_offer_plataforma']);
+
 type SettingRow = { key: string; value: string; label: string };
 
 /** Separa ajustes generales de las cuatro redes, siempre en el orden del pie. */
@@ -136,6 +138,8 @@ export function partitionAppSettings(rows: SettingRow[]): {
       label: existing?.label?.trim() || item.label,
     };
   });
-  const general = rows.filter((row) => !SOCIAL_KEYS.has(row.key));
+  const general = rows.filter(
+    (row) => !SOCIAL_KEYS.has(row.key) && !LANDING_PROGRAM_KEYS.has(row.key)
+  );
   return { general, social };
 }
